@@ -5,7 +5,7 @@ import { HistoryShell } from "@/components/dashboard/submission-history";
 import { Card, EmptyState, LoadError } from "@/components/dashboard/ui";
 import { assertAllowed } from "@/lib/access";
 import { getInterviewData, getInterviewRubrics } from "@/lib/interview-data";
-import { INTERVIEW_CRITERIA } from "@/lib/interview-config";
+import { INTERVIEW_CRITERIA, RECOMMENDED_INTERVIEW_RUBRIC } from "@/lib/interview-config";
 import { RubricManager } from "@/components/dashboard/rubric-manager";
 
 export const metadata = { title: "면접 준비 자판기 · 교육전문직 준비 도우미" };
@@ -38,7 +38,8 @@ async function Machine() {
 
       <Card title="채점 기준 관리">
         <p className="mb-3 text-sm text-stone-600">
-          답변을 채점할 기준을 직접 만들 수 있어요. 문항마다 &apos;채점 기준&apos;에서 골라 쓰고, 고르지 않으면 기본 기준으로 채점해요.
+          답변을 채점할 기준을 직접 만들 수 있어요. &apos;추천 기준으로 만들기&apos;를 누르면 구간별 설명이 들어간 기준표가 미리 채워져요.
+          문항의 &apos;채점 기준&apos;에서 한 번 고르면 다음 문항에도 그 기준이 기본으로 선택돼요.
         </p>
         <details className="mb-4 rounded-lg bg-stone-50 p-3 text-sm">
           <summary className="cursor-pointer font-medium text-stone-700">기본 기준 보기 (고칠 수 없음)</summary>
@@ -53,7 +54,7 @@ async function Machine() {
         {rubricList.failed ? (
           <LoadError />
         ) : (
-          <RubricManager rubrics={rubricList.data} kind="interview" />
+          <RubricManager rubrics={rubricList.data} kind="interview" preset={RECOMMENDED_INTERVIEW_RUBRIC} />
         )}
       </Card>
 

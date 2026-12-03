@@ -7,7 +7,7 @@ import { interviewAttempts, interviewQuestions, materials, rubrics } from "@/db/
 import { getAllowedUserId } from "@/lib/access";
 import { AiError } from "@/lib/claude";
 import { generateQuestions, gradeAnswer } from "@/lib/interview";
-import { QUESTION_CATEGORIES } from "@/lib/interview-config";
+import { KEY_POINT_LIMITS, QUESTION_CATEGORIES } from "@/lib/interview-config";
 
 export type InterviewActionResult = { ok: boolean; error?: string; count?: number };
 
@@ -191,6 +191,37 @@ export async function submitInterviewAnswer(
   } catch (error) {
     console.error("[submitInterviewAnswer] 저장 실패", error);
     return { ok: false, error: "채점은 끝났지만 저장하지 못했어요." };
+  }
+  refresh();
+  return { ok: true };
+}
+
+// 핵심 포인트(채점 때 참고하는 좋은 답변의 요소)를 직접 고친다. 이미 채점된 기록은 그대로 둔다.
+export async function updateKeyPoints(
+  questionId: number,
+  keyPoints: string[],
+): Promise<InterviewActionResult> {
+  if (!(await getAllowedUserId())) return { ok: false, error: "로그인이 필요해요." };
+  const cleaned = (Array.isArray(keyPoints) ? keyPoints : [])
+    .map((k) => String(k ?? "").trim())
+    .filter(Boolean);
+  if (cleaned.length === 0) return { ok: false, error: "핵심 포인트를 1개 이상 입력해 주세요." };
+  if (cleaned.length > KEY_POINT_LIMITS.maxItems) {
+    return { ok: false, error: `핵심 포인트는 ${KEY_POINT_LIMITS.maxItems}개까지 넣을 수 있어요.` };
+  }
+  if (cleaned.some((k) => k.length > KEY_POINT_LIMITS.maxChars)) {
+    return { ok: false, error: `핵심 포인트 한 줄은 ${KEY_POINT_LIMITS.maxChars}자 이내로 써 주세요.` };
+  }
+  try {
+    const updated = await db
+      .update(interviewQuestions)
+      .set({ keyPoints: cleaned })
+      .where(eq(interviewQuestions.id, Number(questionId)))
+      .returning({ id: interviewQuestions.id });
+    if (updated.length === 0) return { ok: false, error: "문항을 찾을 수 없어요." };
+  } catch (error) {
+    console.error("[updateKeyPoints] 실패", error);
+    return { ok: false, error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
   refresh();
   return { ok: true };
