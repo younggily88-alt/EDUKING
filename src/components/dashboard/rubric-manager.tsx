@@ -24,12 +24,15 @@ const emptyRow = (): DraftCriterion => ({ name: "", description: "", maxPoints: 
 export function RubricManager({
   rubrics,
   kind = "assignment",
+  preset,
 }: {
   rubrics: RubricItem[];
   kind?: "assignment" | "interview";
+  // 있으면 '추천 기준으로 만들기' 버튼으로 이 내용을 편집기에 미리 채운다.
+  preset?: { name: string; criteria: readonly RubricCriterion[] };
 }) {
-  // editing: null = 목록, "new" = 새 기준표, number = 수정 중인 기준표 id
-  const [editing, setEditing] = useState<null | "new" | number>(null);
+  // editing: null = 목록, "new" = 새 기준표, "preset" = 추천 기준으로 새로 만들기, number = 수정 중인 기준표 id
+  const [editing, setEditing] = useState<null | "new" | "preset" | number>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -47,7 +50,7 @@ export function RubricManager({
     return (
       <RubricEditor
         key={String(editing)}
-        initialName={target?.name ?? ""}
+        initialName={target?.name ?? (editing === "preset" && preset ? preset.name : "")}
         initialCriteria={
           target
             ? target.criteria.map((c) => ({
@@ -55,7 +58,13 @@ export function RubricManager({
                 description: c.description,
                 maxPoints: String(c.maxPoints),
               }))
-            : [emptyRow()]
+            : editing === "preset" && preset
+              ? preset.criteria.map((c) => ({
+                  name: c.name,
+                  description: c.description,
+                  maxPoints: String(c.maxPoints),
+                }))
+              : [emptyRow()]
         }
         pending={pending}
         error={error}
@@ -118,9 +127,16 @@ export function RubricManager({
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => setEditing("new")} className={secondaryBtn}>
-        + 기준표 추가
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setEditing("new")} className={secondaryBtn}>
+          + 기준표 추가
+        </button>
+        {preset && (
+          <button type="button" onClick={() => setEditing("preset")} className={secondaryBtn}>
+            추천 기준으로 만들기
+          </button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}

@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import {
   deleteInterviewQuestion,
   submitInterviewAnswer,
+  updateKeyPoints,
 } from "@/app/interview-actions";
+import { KEY_POINT_LIMITS } from "@/lib/interview-config";
+import { saveDefaultRubric, useDefaultRubric } from "@/lib/use-default-rubric";
 import { formatDotted, toKSTDate } from "@/lib/date";
 import type { QuestionWithAttempts } from "@/lib/interview-data";
 import { Chip } from "@/components/dashboard/ui";
@@ -22,7 +25,18 @@ export function InterviewQuestionCard({
 }) {
   const router = useRouter();
   const [answer, setAnswer] = useState("");
-  const [rubricId, setRubricId] = useState(""); // "" = 기본 기준
+  // 이 카드에서 고른 기준표. 고르기 전에는 마지막으로 고른 기준표(이 브라우저에 기억)를 쓴다.
+  const storedRubric = useDefaultRubric();
+  const [pickedRubric, setPickedRubric] = useState<string | null>(null);
+  const isKnown = (v: string) => v === "" || rubrics.some((r) => String(r.id) === v);
+  const rubricId =
+    pickedRubric !== null && isKnown(pickedRubric)
+      ? pickedRubric
+      : isKnown(storedRubric)
+        ? storedRubric
+        : ""; // "" = 기본 기준
+  const [editingPoints, setEditingPoints] = useState(false);
+  const [pointsDraft, setPointsDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [grading, setGrading] = useState(false);
@@ -44,6 +58,23 @@ export function InterviewQuestionCard({
         router.refresh();
       } else {
         setError(r.error ?? "채점하지 못했어요.");
+      }
+    });
+  }
+
+  function savePoints() {
+    setError(null);
+    const lines = pointsDraft
+      .split("\n")
+      .map((l) => l.replace(/^\s*[-•·*]\s*/, "").trim())
+      .filter(Boolean);
+    startTransition(async () => {
+      const r = await updateKeyPoints(q.id, lines);
+      if (r.ok) {
+        setEditingPoints(false);
+        router.refresh();
+      } else {
+        setError(r.error ?? "핵심 포인트를 저장하지 못했어요.");
       }
     });
   }
@@ -87,11 +118,58 @@ export function InterviewQuestionCard({
         <details className="mt-3 rounded-lg bg-brand-50/60 p-3 text-sm">
           <summary className="cursor-pointer font-medium text-brand-700">출제 의도 · 핵심 포인트 보기</summary>
           <p className="mt-2 text-stone-700">{q.intent}</p>
-          <ul className="mt-2 list-disc pl-5 text-stone-600">
-            {q.keyPoints.map((k, i) => (
-              <li key={i}>{k}</li>
-            ))}
-          </ul>
+          {editingPoints ? (
+            <div className="mt-2 space-y-2">
+              <textarea
+                value={pointsDraft}
+                onChange={(e) => setPointsDraft(e.target.value)}
+                rows={Math.min(Math.max(q.keyPoints.length + 1, 3), KEY_POINT_LIMITS.maxItems)}
+                disabled={pending}
+                aria-label="핵심 포인트 (한 줄에 하나)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <p className="text-xs text-stone-500">
+                한 줄에 하나씩, 최대 {KEY_POINT_LIMITS.maxItems}개. 다음 채점부터 반영되고, 이미 채점된 기록은 바뀌지 않아요.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setEditingPoints(false)}
+                  className="rounded-lg border border-brand-200 px-3 py-1.5 text-sm text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || !pointsDraft.trim()}
+                  onClick={savePoints}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
+                >
+                  {pending ? "저장 중…" : "저장"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <ul className="mt-2 list-disc pl-5 text-stone-600">
+                {q.keyPoints.map((k, i) => (
+                  <li key={i}>{k}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setPointsDraft(q.keyPoints.join("\n"));
+                  setEditingPoints(true);
+                }}
+                className="mt-2 rounded-lg border border-brand-200 px-3 py-1 text-xs text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+              >
+                핵심 포인트 고치기
+              </button>
+            </>
+          )}
         </details>
       ) : (
         <p className="mt-2 text-xs text-stone-500">답변을 채점받으면 출제 의도와 핵심 포인트가 공개돼요.</p>
@@ -112,7 +190,10 @@ export function InterviewQuestionCard({
           채점 기준
           <select
             value={rubricId}
-            onChange={(e) => setRubricId(e.target.value)}
+            onChange={(e) => {
+              setPickedRubric(e.target.value);
+              saveDefaultRubric(e.target.value);
+            }}
             disabled={pending}
             className="rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
           >
