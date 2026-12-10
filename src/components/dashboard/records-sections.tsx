@@ -4,6 +4,7 @@ import { AssignmentItem } from "./assignment-item";
 import { AssignmentSubmit } from "./assignment-submit";
 import { IssueForm } from "./issue-form";
 import { IssueItem } from "./issue-item";
+import { ASSIGNMENT_RUBRIC_PRESETS } from "@/lib/rubric-presets";
 import { RubricManager } from "./rubric-manager";
 import { Card, EmptyState, LoadError } from "./ui";
 
@@ -53,7 +54,7 @@ function SubmissionCard({
             채점 기준표 관리 ({rubrics.data.length})
           </summary>
           <div className="mt-3">
-            <RubricManager rubrics={rubrics.data} />
+            <RubricManager rubrics={rubrics.data} presets={ASSIGNMENT_RUBRIC_PRESETS} />
           </div>
         </details>
       )}
