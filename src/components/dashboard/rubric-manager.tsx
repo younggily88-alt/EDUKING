@@ -8,6 +8,7 @@ import {
   type RubricResult,
 } from "@/app/rubric-actions";
 import type { RubricCriterion } from "@/db/schema";
+import type { RubricPreset } from "@/lib/rubric-presets";
 
 type RubricItem = { id: number; name: string; criteria: RubricCriterion[] };
 type DraftCriterion = { name: string; description: string; maxPoints: string };
@@ -24,15 +25,15 @@ const emptyRow = (): DraftCriterion => ({ name: "", description: "", maxPoints: 
 export function RubricManager({
   rubrics,
   kind = "assignment",
-  preset,
+  presets = [],
 }: {
   rubrics: RubricItem[];
   kind?: "assignment" | "interview";
-  // 있으면 '추천 기준으로 만들기' 버튼으로 이 내용을 편집기에 미리 채운다.
-  preset?: { name: string; criteria: readonly RubricCriterion[] };
+  // 프리셋마다 '…기준으로 만들기' 버튼이 생기고, 누르면 그 내용을 편집기에 미리 채운다.
+  presets?: RubricPreset[];
 }) {
-  // editing: null = 목록, "new" = 새 기준표, "preset" = 추천 기준으로 새로 만들기, number = 수정 중인 기준표 id
-  const [editing, setEditing] = useState<null | "new" | "preset" | number>(null);
+  // editing: null = 목록, "new" = 새 기준표, { preset: i } = i번 프리셋으로 새로 만들기, number = 수정 중인 기준표 id
+  const [editing, setEditing] = useState<null | "new" | { preset: number } | number>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -47,10 +48,11 @@ export function RubricManager({
 
   if (editing !== null) {
     const target = typeof editing === "number" ? rubrics.find((r) => r.id === editing) : null;
+    const preset = typeof editing === "object" ? presets[editing.preset] : undefined;
     return (
       <RubricEditor
-        key={String(editing)}
-        initialName={target?.name ?? (editing === "preset" && preset ? preset.name : "")}
+        key={typeof editing === "object" ? `preset-${editing.preset}` : String(editing)}
+        initialName={target?.name ?? preset?.name ?? ""}
         initialCriteria={
           target
             ? target.criteria.map((c) => ({
@@ -58,7 +60,7 @@ export function RubricManager({
                 description: c.description,
                 maxPoints: String(c.maxPoints),
               }))
-            : editing === "preset" && preset
+            : preset
               ? preset.criteria.map((c) => ({
                   name: c.name,
                   description: c.description,
@@ -131,11 +133,16 @@ export function RubricManager({
         <button type="button" onClick={() => setEditing("new")} className={secondaryBtn}>
           + 기준표 추가
         </button>
-        {preset && (
-          <button type="button" onClick={() => setEditing("preset")} className={secondaryBtn}>
-            추천 기준으로 만들기
+        {presets.map((p, i) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => setEditing({ preset: i })}
+            className={secondaryBtn}
+          >
+            {p.label}
           </button>
-        )}
+        ))}
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600">
