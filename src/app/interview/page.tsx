@@ -12,7 +12,7 @@ import { RubricManager } from "@/components/dashboard/rubric-manager";
 export const metadata = { title: "면접 준비 자판기 · 교육전문직 준비 도우미" };
 
 // 문항 생성·채점(Claude 호출)이 오래 걸릴 수 있다.
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 async function Machine() {
   await connection(); // 요청마다 최신 DB 데이터를 조회

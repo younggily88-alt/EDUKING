@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { InterviewResult } from "@/db/schema";
-import { askClaudeJson } from "./claude";
+import { AiError, askClaudeJson } from "./claude";
 import { INTERVIEW_CRITERIA, QUESTION_CATEGORIES } from "./interview-config";
 
 export { INTERVIEW_CRITERIA, QUESTION_CATEGORIES };
@@ -178,20 +178,28 @@ export async function gradeAnswer(args: {
       .join("\n")}\n\n수험생 답변:\n"""\n${args.answer}\n"""`,
     schema,
     effort: "high",
-    maxTokens: 8000,
+    // 항목별 코멘트 + 600~900자 모범 답안 + 사고 토큰까지 들어가므로 넉넉히 잡는다.
+    // (8000이면 긴 기준표에서 max_tokens로 잘려 채점이 실패했다.)
+    maxTokens: 16000,
   });
 
-  if (!Array.isArray(out.criteria) || out.criteria.length !== rubric.length) {
-    throw new Error("채점 결과가 기준과 맞지 않아요.");
+  const returned = Array.isArray(out.criteria) ? out.criteria : [];
+  // 항목은 이름으로 먼저 맞추고, 없으면 같은 순서의 항목을 쓴다.
+  const picked = rubric.map(
+    (c, i) => returned.find((r) => String(r?.name ?? "").trim() === c.name.trim()) ?? returned[i],
+  );
+  if (picked.some((r) => !r)) {
+    console.error("[interview] 채점 항목 수 불일치", { expected: rubric.length, got: returned.length });
+    throw new AiError("AI가 일부 채점 항목을 빠뜨렸어요. 다시 시도해 주세요.");
   }
   // 항목명·배점은 기준표 값을 쓰고, 점수는 0~배점으로 보정한다. 합계는 서버에서 계산한다.
   const criteria = rubric.map((c, i) => {
-    const s = Number(out.criteria[i].score);
+    const s = Number(picked[i].score);
     return {
       name: c.name,
       maxPoints: c.maxPoints,
       score: Number.isFinite(s) ? Math.min(Math.max(Math.round(s), 0), c.maxPoints) : 0,
-      comment: String(out.criteria[i].comment ?? ""),
+      comment: String(picked[i].comment ?? ""),
     };
   });
   return {
