@@ -39,11 +39,18 @@ export async function askClaudeJson<T>(args: {
     if (error instanceof Anthropic.RateLimitError) {
       throw new AiError("요청이 많아요. 잠시 후 다시 시도해 주세요.");
     }
+    if (error instanceof Anthropic.AuthenticationError) {
+      throw new AiError("ANTHROPIC_API_KEY가 올바르지 않아요. 환경 변수를 확인해 주세요.");
+    }
+    if (error instanceof Anthropic.APIConnectionTimeoutError) {
+      throw new AiError("AI 응답이 늦어 시간이 초과됐어요. 다시 시도해 주세요.");
+    }
     throw new AiError("AI 처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.");
   }
 
   if (response.stop_reason === "refusal") throw new AiError("AI가 이 요청을 거절했어요.");
   if (response.stop_reason === "max_tokens") {
+    console.error("[claude] max_tokens 도달", response.usage);
     throw new AiError("AI 응답이 너무 길어 완료하지 못했어요. 다시 시도해 주세요.");
   }
   const text = response.content.find((b) => b.type === "text");
