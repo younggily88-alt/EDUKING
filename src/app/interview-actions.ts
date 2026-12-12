@@ -165,6 +165,27 @@ export async function submitInterviewAnswer(
     criteria = rubric.criteria;
   }
 
+  // 문항을 만든 자료를 제목으로 찾아 함께 보낸다(자료를 지웠으면 자료 없이 채점).
+  type MaterialRow = typeof materials.$inferSelect;
+  let sources: MaterialRow[] = [];
+  const titles = [...new Set(q.materialTitles ?? [])];
+  if (titles.length > 0) {
+    try {
+      const found = await db.select().from(materials).where(inArray(materials.title, titles));
+      // 같은 제목이 여러 개면 가장 최근 자료 하나만 쓴다.
+      const byTitle = new Map<string, MaterialRow>();
+      for (const m of found) {
+        const prev = byTitle.get(m.title);
+        if (!prev || m.id > prev.id) byTitle.set(m.title, m);
+      }
+      sources = [...byTitle.values()].slice(0, MAX_RUN_MATERIALS);
+      const pdfBytes = sources.reduce((s, r) => s + (r.kind === "pdf" ? r.sizeBytes : 0), 0);
+      if (pdfBytes > MAX_RUN_PDF_BYTES) sources = sources.filter((r) => r.kind !== "pdf");
+    } catch (error) {
+      console.error("[submitInterviewAnswer] 자료 조회 실패", error);
+    }
+  }
+
   let graded;
   try {
     graded = await gradeAnswer({
@@ -173,6 +194,12 @@ export async function submitInterviewAnswer(
       keyPoints: q.keyPoints,
       answer: text,
       criteria,
+      materials: sources.map((r) => ({
+        title: r.title,
+        kind: r.kind === "pdf" ? "pdf" : "text",
+        content: r.content,
+        pdfBase64: r.dataBase64,
+      })),
     });
   } catch (error) {
     if (error instanceof AiError) return { ok: false, error: error.message };
