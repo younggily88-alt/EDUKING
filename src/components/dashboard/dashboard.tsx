@@ -5,6 +5,7 @@ import { getInterviewStats } from "@/lib/interview-data";
 import { InterviewCard } from "@/components/interview/interview-card";
 import { ExamCard } from "./exam-card";
 import { GoalsCard } from "./goals-card";
+import { StudyCard } from "./study-card";
 import { NewsSection } from "./news-section";
 import {
   AssignmentsCard,
@@ -26,11 +27,18 @@ export async function Dashboard() {
           manageGoals={d.manageGoals}
           streak={d.streak}
         />
-        <ExamCard
-          today={d.today}
-          examDate={d.examDate}
-          nextStudyDate={d.nextStudyDate}
-        />
+        <div className="space-y-6">
+          <ExamCard
+            today={d.today}
+            examDate={d.examDate}
+            nextStudyDate={d.nextStudyDate}
+          />
+          <StudyCard
+            today={d.today}
+            latest={d.latestStudy}
+            nextStudyDate={d.nextStudyDate.data}
+          />
+        </div>
       </div>
       <NewsSection news={d.news} categories={d.categories} />
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

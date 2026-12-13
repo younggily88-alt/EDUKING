@@ -11,6 +11,7 @@ import {
   goals,
   issueNotes,
   rubrics,
+  studySessions,
 } from "@/db/schema";
 import { todayKST } from "@/lib/date";
 
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
     rubricRows,
     assignmentRows,
     issueRows,
+    studyRows,
     fileRows,
     accessRows,
   ] = await Promise.all([
@@ -44,6 +46,7 @@ export async function GET(request: Request) {
     db.select().from(rubrics),
     db.select().from(assignments),
     db.select().from(issueNotes),
+    db.select().from(studySessions),
     withFiles ? db.select().from(assignmentFiles) : Promise.resolve([]),
     db.select().from(allowedUsers),
   ]);
@@ -61,6 +64,7 @@ export async function GET(request: Request) {
       rubrics: rubricRows,
       assignments: assignmentRows, // kind: 'assignment'(과제 제출) | 'revision'(과제 수정 제출)
       issueNotes: issueRows,
+      studySessions: studyRows,
       allowedUsers: accessRows,
       ...(withFiles ? { assignmentFiles: fileRows } : {}),
     },
