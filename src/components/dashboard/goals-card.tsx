@@ -48,7 +48,6 @@ export function GoalsCard({
   return (
     <Card
       title="오늘의 목표"
-      className="lg:col-span-2"
       action={
         <span className="text-sm text-stone-500">{formatDayLabel(today)}</span>
       }
