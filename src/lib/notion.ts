@@ -1,8 +1,9 @@
-import type { IssueFeedback } from "@/db/schema";
+import type { IssueFeedback, StudyTodo } from "@/db/schema";
 import { ISSUE_FIELDS, type IssueValues } from "./issue-fields";
 
-// Notion 공식 REST API로 현안을 데이터베이스 페이지로 저장한다.
-// 필요한 설정: NOTION_TOKEN(통합 토큰), NOTION_ISSUES_DATABASE_ID(저장할 데이터베이스, 통합에 공유되어 있어야 함)
+// Notion 공식 REST API로 현안·스터디 기록을 데이터베이스 페이지로 저장한다.
+// 필요한 설정: NOTION_TOKEN(통합 토큰), NOTION_ISSUES_DATABASE_ID / NOTION_STUDIES_DATABASE_ID
+// (저장할 데이터베이스, 통합에 공유되어 있어야 함)
 const API = "https://api.notion.com/v1";
 const VERSION = "2022-06-28";
 const TEXT_LIMIT = 1900; // rich_text 한 덩어리 최대 2000자
@@ -185,12 +186,12 @@ async function clearBody(pageId: string) {
   } while (cursor);
 }
 
-async function createPage(databaseId: string, n: IssueForNotion, schema: DbSchema, blocks: Json[]) {
+async function createPage(databaseId: string, properties: Json, blocks: Json[]) {
   const page = await call<{ id: string; url: string }>("/pages", {
     method: "POST",
     body: {
       parent: { database_id: databaseId },
-      properties: buildProperties(n, schema, true),
+      properties,
       children: blocks.slice(0, BLOCKS_PER_REQUEST),
     },
   });
@@ -198,25 +199,31 @@ async function createPage(databaseId: string, n: IssueForNotion, schema: DbSchem
   return page;
 }
 
-// 현안을 Notion 데이터베이스에 저장한다. existingPageId가 있으면 그 페이지를 갱신하고(본문은 다시 씀),
+// 데이터베이스에 페이지를 저장한다. existingPageId가 있으면 그 페이지를 갱신하고(본문은 다시 씀),
 // 페이지가 지워졌거나 보관되어 갱신할 수 없으면 새 페이지를 만든다.
-export async function saveIssueToNotion(
-  n: IssueForNotion,
-  existingPageId: string | null,
-): Promise<{ pageId: string; url: string }> {
-  const databaseId = process.env.NOTION_ISSUES_DATABASE_ID;
+async function savePage({
+  envName,
+  existingPageId,
+  blocks,
+  properties,
+}: {
+  envName: "NOTION_ISSUES_DATABASE_ID" | "NOTION_STUDIES_DATABASE_ID";
+  existingPageId: string | null;
+  blocks: Json[];
+  properties: (schema: DbSchema, creating: boolean) => Json;
+}): Promise<{ pageId: string; url: string }> {
+  const databaseId = process.env[envName];
   if (!databaseId) {
-    throw new NotionError(".env.local(배포 시에는 Vercel 환경 변수)에 NOTION_ISSUES_DATABASE_ID를 설정해 주세요.");
+    throw new NotionError(`.env.local(배포 시에는 Vercel 환경 변수)에 ${envName}를 설정해 주세요.`);
   }
 
   const schema = await call<DbSchema>(`/databases/${databaseId}`);
-  const blocks = buildIssueBlocks(n);
 
   if (existingPageId) {
     try {
       const page = await call<{ id: string; url: string; archived?: boolean }>(`/pages/${existingPageId}`, {
         method: "PATCH",
-        body: { properties: buildProperties(n, schema, false) },
+        body: { properties: properties(schema, false) },
       });
       if (!page.archived) {
         await clearBody(page.id);
@@ -231,6 +238,77 @@ export async function saveIssueToNotion(
     }
   }
 
-  const page = await createPage(databaseId, n, schema, blocks);
+  const page = await createPage(databaseId, properties(schema, true), blocks);
   return { pageId: page.id, url: page.url };
+}
+
+export function saveIssueToNotion(
+  n: IssueForNotion,
+  existingPageId: string | null,
+): Promise<{ pageId: string; url: string }> {
+  return savePage({
+    envName: "NOTION_ISSUES_DATABASE_ID",
+    existingPageId,
+    blocks: buildIssueBlocks(n),
+    properties: (schema, creating) => buildProperties(n, schema, creating),
+  });
+}
+
+// ── 스터디 기록 ─────────────────────────────────────────────
+
+export type StudyForNotion = {
+  id: number;
+  round: number;
+  date: string;
+  attendees: string;
+  discussion: string;
+  decisions: string;
+  todos: StudyTodo[];
+};
+
+const todoBlocks = (todos: StudyTodo[]): Json[] =>
+  todos.map((t) => ({
+    object: "block",
+    type: "to_do",
+    to_do: { rich_text: text(t.text.slice(0, TEXT_LIMIT)), checked: t.done },
+  }));
+
+// 페이지 본문: 참석자 / 논의 내용 / 결정 사항 / 할 일(체크박스). 비어 있는 항목은 뺀다.
+export function buildStudyBlocks(s: StudyForNotion): Json[] {
+  const blocks: Json[] = [];
+  if (s.attendees) blocks.push(heading("참석자"), ...paragraphs(s.attendees));
+  blocks.push(heading("논의 내용"), ...paragraphs(s.discussion));
+  if (s.decisions) blocks.push(heading("결정 사항"), ...paragraphs(s.decisions));
+  if (s.todos.length) blocks.push(heading("다음까지 할 일"), ...todoBlocks(s.todos));
+  return blocks;
+}
+
+// 칼럼: 제목(아무 이름) / 날짜(date) / 회차(number) / 할 일 진행(rich_text) / 앱ID(number). 있는 것만 채운다.
+function buildStudyProperties(s: StudyForNotion, schema: DbSchema): Json {
+  const props: Json = {};
+  const has = (name: string, type: string) => schema.properties[name]?.type === type;
+
+  const titleName = Object.entries(schema.properties).find(([, v]) => v.type === "title")?.[0];
+  if (titleName) props[titleName] = { title: text(`${s.round}회차 스터디`) };
+  if (has("날짜", "date")) props["날짜"] = { date: { start: s.date } };
+  if (has("회차", "number")) props["회차"] = { number: s.round };
+  if (has("할 일 진행", "rich_text")) {
+    const done = s.todos.filter((t) => t.done).length;
+    props["할 일 진행"] = { rich_text: text(`${done}/${s.todos.length}`) };
+  }
+  const idName = ["앱ID", "앱 ID"].find((k) => has(k, "number"));
+  if (idName) props[idName] = { number: s.id };
+  return props;
+}
+
+export function saveStudyToNotion(
+  s: StudyForNotion,
+  existingPageId: string | null,
+): Promise<{ pageId: string; url: string }> {
+  return savePage({
+    envName: "NOTION_STUDIES_DATABASE_ID",
+    existingPageId,
+    blocks: buildStudyBlocks(s),
+    properties: (schema) => buildStudyProperties(s, schema),
+  });
 }

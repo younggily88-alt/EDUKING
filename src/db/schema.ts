@@ -170,6 +170,24 @@ export const issueNotes = pgTable("issue_notes", {
   ...timestamps,
 });
 
+// 스터디 회차별 회의 기록. 할 일은 [{ text, done }] 배열로 두고 대시보드에서 바로 체크한다.
+export type StudyTodo = { text: string; done: boolean };
+
+export const studySessions = pgTable("study_sessions", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  round: integer("round").notNull(), // 회차
+  date: date("date").notNull(), // 스터디한 날
+  attendees: text("attendees").default("").notNull(), // 참석자 (선택)
+  discussion: text("discussion").notNull(), // 논의 내용 (필수)
+  decisions: text("decisions").default("").notNull(), // 결정 사항 (선택)
+  todos: jsonb("todos").$type<StudyTodo[]>().default([]).notNull(), // 다음까지 할 일
+  // Notion에 저장한 페이지. 다시 저장하면 이 페이지를 갱신한다.
+  notionPageId: text("notion_page_id"),
+  notionUrl: text("notion_url"),
+  notionSavedAt: timestamp("notion_saved_at", { withTimezone: true }),
+  ...timestamps,
+});
+
 // 일일 목표 정의 (예: 뉴스 3개 읽기). 매일 반복되는 목표이며 목표량(target_count)을 가진다.
 export const goals = pgTable("goals", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -203,6 +221,7 @@ export const goalLogs = pgTable(
 export const appSettings = pgTable("app_settings", {
   id: integer("id").primaryKey().default(1), // 항상 1
   examDate: date("exam_date"), // 미설정이면 null → 대시보드에서 "시험일을 설정해 주세요"
+  nextStudyDate: date("next_study_date"), // 다음 스터디일 (미설정이면 null)
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -264,6 +283,7 @@ export const interviewAttempts = pgTable("interview_attempts", {
 });
 
 export type Category = typeof categories.$inferSelect;
+export type StudySession = typeof studySessions.$inferSelect;
 export type News = typeof news.$inferSelect;
 export type Article = typeof articles.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;

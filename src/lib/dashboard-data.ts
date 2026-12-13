@@ -9,12 +9,27 @@ import {
   goals,
   issueNotes,
   rubrics,
+  studySessions,
 } from "@/db/schema";
 import { todayKST } from "./date";
 import { computeStreak, type Streak } from "./streak";
 
 // 제출 PDF 원본 보관 여부 (본문은 불러오지 않고 존재 여부만 확인)
 const hasFile = sql<boolean>`exists (select 1 from assignment_files where assignment_files.assignment_id = ${assignments.id})`;
+
+export const studyColumns = {
+  id: studySessions.id,
+  round: studySessions.round,
+  date: studySessions.date,
+  attendees: studySessions.attendees,
+  discussion: studySessions.discussion,
+  decisions: studySessions.decisions,
+  todos: studySessions.todos,
+  notionUrl: studySessions.notionUrl,
+  notionSavedAt: studySessions.notionSavedAt,
+};
+
+const latestStudyOrder = [desc(studySessions.date), desc(studySessions.round), desc(studySessions.id)];
 
 const issueColumns = {
   id: issueNotes.id,
@@ -54,7 +69,7 @@ export async function load<T>(
 export async function getDashboardData() {
   const today = todayKST();
 
-  const [latestNews, categoryList, goalList, manageList, settings, assignmentList, revisionList, issueList, rubricList, streak] =
+  const [latestNews, categoryList, goalList, manageList, settings, latestStudies, studyDate, assignmentList, revisionList, issueList, rubricList, streak] =
     await Promise.all([
       // 뉴스: 발행일 최신순 (발행일 없으면 뒤로), 같으면 가져온 순
       load(
@@ -147,6 +162,27 @@ export async function getDashboardData() {
         null as string | null,
       ),
       load(
+        "study_sessions",
+        () =>
+          db
+            .select(studyColumns)
+            .from(studySessions)
+            .orderBy(...latestStudyOrder)
+            .limit(1),
+        [],
+      ),
+      load(
+        "next_study_date",
+        async () => {
+          const [row] = await db
+            .select({ nextStudyDate: appSettings.nextStudyDate })
+            .from(appSettings)
+            .where(eq(appSettings.id, 1));
+          return row?.nextStudyDate ?? null;
+        },
+        null as string | null,
+      ),
+      load(
         "assignments",
         () =>
           db
@@ -225,6 +261,8 @@ export async function getDashboardData() {
     goals: goalList,
     manageGoals: manageList,
     examDate: settings,
+    nextStudyDate: studyDate,
+    latestStudy: { data: latestStudies.data[0] ?? null, failed: latestStudies.failed },
     assignments: assignmentList,
     revisions: revisionList,
     issues: issueList,
@@ -284,6 +322,15 @@ export async function getRubrics() {
         .from(rubrics)
         .where(eq(rubrics.kind, "assignment"))
         .orderBy(asc(rubrics.id)),
+    [],
+  );
+}
+
+// 스터디 기록 전체(최신순). 대시보드는 최근 1건만, 전체는 /studies 페이지에서 본다.
+export async function getAllStudies() {
+  return load(
+    "study_sessions_all",
+    () => db.select(studyColumns).from(studySessions).orderBy(...latestStudyOrder),
     [],
   );
 }
