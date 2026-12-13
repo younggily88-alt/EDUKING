@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { assertAllowed } from "@/lib/access";
 import { UserButton } from "@clerk/nextjs";
 import { getAllAssignments, getRubrics, type SubmissionKind } from "@/lib/dashboard-data";
+import { QuickLinks } from "@/components/quick-links";
 import { AssignmentItem } from "./assignment-item";
 import { ScoreTrend } from "./score-trend";
 import { Card, EmptyState, LoadError } from "./ui";
@@ -68,7 +69,12 @@ export function HistoryShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="text-xl font-bold text-brand-900">
             🌿 교육전문직 준비 도우미
           </Link>
-          <UserButton />
+          <div className="flex items-center gap-4">
+            <Suspense fallback={null}>
+              <QuickLinks />
+            </Suspense>
+            <UserButton />
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">

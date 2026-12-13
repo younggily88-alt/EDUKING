@@ -10,6 +10,7 @@ import {
   goalLogs,
   goals,
   issueNotes,
+  quickLinks,
   rubrics,
   studySessions,
 } from "@/db/schema";
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
     assignmentRows,
     issueRows,
     studyRows,
+    linkRows,
     fileRows,
     accessRows,
   ] = await Promise.all([
@@ -47,6 +49,7 @@ export async function GET(request: Request) {
     db.select().from(assignments),
     db.select().from(issueNotes),
     db.select().from(studySessions),
+    db.select().from(quickLinks),
     withFiles ? db.select().from(assignmentFiles) : Promise.resolve([]),
     db.select().from(allowedUsers),
   ]);
@@ -65,6 +68,7 @@ export async function GET(request: Request) {
       assignments: assignmentRows, // kind: 'assignment'(과제 제출) | 'revision'(과제 수정 제출)
       issueNotes: issueRows,
       studySessions: studyRows,
+      quickLinks: linkRows,
       allowedUsers: accessRows,
       ...(withFiles ? { assignmentFiles: fileRows } : {}),
     },

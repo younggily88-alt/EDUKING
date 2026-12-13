@@ -2,6 +2,7 @@ import { Show, UserButton } from "@clerk/nextjs";
 import { Suspense } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { OwnerLink } from "@/components/owner-link";
+import { QuickLinks } from "@/components/quick-links";
 import {
   Dashboard,
   DashboardSkeleton,
@@ -23,6 +24,9 @@ export default function Home() {
               🌿 교육전문직 준비 도우미
             </span>
             <div className="flex items-center gap-4">
+              <Suspense fallback={null}>
+                <QuickLinks />
+              </Suspense>
               <Suspense fallback={null}>
                 <OwnerLink />
               </Suspense>

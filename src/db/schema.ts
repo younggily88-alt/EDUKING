@@ -188,6 +188,14 @@ export const studySessions = pgTable("study_sessions", {
   ...timestamps,
 });
 
+// 헤더의 바로가기 링크(공유 드라이브 등). 앱 안에서 추가·수정·삭제한다.
+export const quickLinks = pgTable("quick_links", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  title: varchar("title", { length: 40 }).notNull(),
+  url: text("url").notNull(),
+  ...timestamps,
+});
+
 // 일일 목표 정의 (예: 뉴스 3개 읽기). 매일 반복되는 목표이며 목표량(target_count)을 가진다.
 export const goals = pgTable("goals", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -284,6 +292,7 @@ export const interviewAttempts = pgTable("interview_attempts", {
 
 export type Category = typeof categories.$inferSelect;
 export type StudySession = typeof studySessions.$inferSelect;
+export type QuickLink = typeof quickLinks.$inferSelect;
 export type News = typeof news.$inferSelect;
 export type Article = typeof articles.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;
