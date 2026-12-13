@@ -1,1 +1,1 @@
-ALTER TABLE "app_settings" ADD COLUMN "next_study_date" date;
+ALTER TABLE "app_settings" ADD COLUMN IF NOT EXISTS "next_study_date" date;

@@ -1,4 +1,4 @@
-CREATE TABLE "study_sessions" (
+CREATE TABLE IF NOT EXISTS "study_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "study_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"round" integer NOT NULL,
 	"date" date NOT NULL,
