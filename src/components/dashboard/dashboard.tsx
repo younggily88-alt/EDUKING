@@ -26,7 +26,11 @@ export async function Dashboard() {
           manageGoals={d.manageGoals}
           streak={d.streak}
         />
-        <ExamCard today={d.today} examDate={d.examDate} />
+        <ExamCard
+          today={d.today}
+          examDate={d.examDate}
+          nextStudyDate={d.nextStudyDate}
+        />
       </div>
       <NewsSection news={d.news} categories={d.categories} />
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

@@ -46,6 +46,36 @@ export async function updateExamDate(
   return { ok: true };
 }
 
+// 다음 스터디일 저장. 빈 값이면 null로 지운다.
+export async function updateNextStudyDate(
+  _prev: ExamDateState,
+  formData: FormData,
+): Promise<ExamDateState> {
+  const userId = await getAllowedUserId();
+  if (!userId) return { ok: false, error: "로그인이 필요해요." };
+
+  const raw = formData.get("clear")
+    ? ""
+    : String(formData.get("nextStudyDate") ?? "").trim();
+  if (raw && !isRealDate(raw)) {
+    return { ok: false, error: "올바른 날짜를 입력해 주세요." };
+  }
+  const nextStudyDate = raw || null;
+
+  try {
+    await db
+      .insert(appSettings)
+      .values({ id: 1, nextStudyDate })
+      .onConflictDoUpdate({ target: appSettings.id, set: { nextStudyDate } });
+  } catch (error) {
+    console.error("[updateNextStudyDate] 저장 실패", error);
+    return { ok: false, error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+
+  revalidatePath("/");
+  return { ok: true };
+}
+
 // 빈 문자열/null → null(제한 없음), 그 외에는 실제 존재하는 날짜여야 한다.
 function normalizeDate(value: string | null | undefined): string | null | false {
   const v = (value ?? "").trim();

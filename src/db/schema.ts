@@ -203,6 +203,7 @@ export const goalLogs = pgTable(
 export const appSettings = pgTable("app_settings", {
   id: integer("id").primaryKey().default(1), // 항상 1
   examDate: date("exam_date"), // 미설정이면 null → 대시보드에서 "시험일을 설정해 주세요"
+  nextStudyDate: date("next_study_date"), // 다음 스터디일 (미설정이면 null)
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())

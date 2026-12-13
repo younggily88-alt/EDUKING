@@ -54,7 +54,7 @@ export async function load<T>(
 export async function getDashboardData() {
   const today = todayKST();
 
-  const [latestNews, categoryList, goalList, manageList, settings, assignmentList, revisionList, issueList, rubricList, streak] =
+  const [latestNews, categoryList, goalList, manageList, settings, studyDate, assignmentList, revisionList, issueList, rubricList, streak] =
     await Promise.all([
       // 뉴스: 발행일 최신순 (발행일 없으면 뒤로), 같으면 가져온 순
       load(
@@ -147,6 +147,17 @@ export async function getDashboardData() {
         null as string | null,
       ),
       load(
+        "next_study_date",
+        async () => {
+          const [row] = await db
+            .select({ nextStudyDate: appSettings.nextStudyDate })
+            .from(appSettings)
+            .where(eq(appSettings.id, 1));
+          return row?.nextStudyDate ?? null;
+        },
+        null as string | null,
+      ),
+      load(
         "assignments",
         () =>
           db
@@ -225,6 +236,7 @@ export async function getDashboardData() {
     goals: goalList,
     manageGoals: manageList,
     examDate: settings,
+    nextStudyDate: studyDate,
     assignments: assignmentList,
     revisions: revisionList,
     issues: issueList,

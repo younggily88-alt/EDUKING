@@ -85,6 +85,13 @@
       "when": 1794557573430,
       "tag": "0011_left_ken_ellis",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797150970077,
+      "tag": "0012_brainy_jackpot",
+      "breakpoints": true
     }
   ]
 }
