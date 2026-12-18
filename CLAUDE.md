@@ -43,6 +43,8 @@ No test framework is configured. Path alias: `@/*` → `src/*`.
 - **바로가기** (not in the PRD): header dropdown '📁 바로가기' (`src/components/quick-links.tsx` server loader + `quick-links-menu.tsx`) on the dashboard and `HistoryShell` pages, listing `quick_links` rows (title + http(s) URL, max 20) that open in a new tab; add/edit/delete in the menu via `src/app/link-actions.ts`. URLs live in the DB, not in code.
 - Env vars also include `NOTION_ISSUES_DATABASE_ID`, `NOTION_STUDIES_DATABASE_ID`, `ALLOWED_EMAILS` (who may use the app) and `CRON_SECRET` (cron auth). `ANTHROPIC_API_KEY` is required for news summaries, grading and issue review.
 
+- **최신 법령 기준** (`src/lib/legal-reference.ts`): the model's training data can miss recent law amendments (e.g. 교육기본법 제14조 gained a new ② in 2025, so the old ② is now ③). `LEGAL_REFERENCE` lists current article texts plus rules (prefer this over model knowledge, don't deduct for matching it, flag outdated article numbers, mark unknown ones '최신 법령 확인 필요') and is appended to every Claude prompt that grades or generates: `grading.ts` SYSTEM, `interview.ts` GEN_SYSTEM and `gradeSystem`, `issue-review.ts` SYSTEM. When a law changes, edit that list and bump `LEGAL_REFERENCE_DATE`.
+
 ## Product constraints from the PRD
 
 Single-user, login-required learning dashboard for a teacher preparing for 교육전문직; one screen with four sections: **뉴스 / 과제 업로드 / 과제 수정 및 보완 / 현안 정리**. Dense naver.com-style card layout; UI text is Korean.
