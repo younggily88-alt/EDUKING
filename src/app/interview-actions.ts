@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { interviewAttempts, interviewQuestions, materials, rubrics } from "@/db/schema";
@@ -92,6 +92,23 @@ export async function generateInterviewQuestions(
     return { ok: false, error: "선택한 PDF가 너무 커요. 자료를 줄여서 다시 선택해 주세요." };
   }
 
+  // 같은 자료로 이미 뽑은 문항(최근 것부터 최대 40개)을 넘겨, 같은 주제가 반복되지 않게 한다.
+  let avoid: string[] = [];
+  try {
+    const titleSet = new Set(rows.map((r) => r.title));
+    const recent = await db
+      .select({ question: interviewQuestions.question, titles: interviewQuestions.materialTitles })
+      .from(interviewQuestions)
+      .orderBy(desc(interviewQuestions.createdAt))
+      .limit(300);
+    avoid = recent
+      .filter((q) => (q.titles ?? []).some((t) => titleSet.has(t)))
+      .slice(0, 40)
+      .map((q) => q.question);
+  } catch (error) {
+    console.error("[generateInterviewQuestions] 이전 문항 조회 실패", error);
+  }
+
   let questions;
   try {
     questions = await generateQuestions({
@@ -103,6 +120,7 @@ export async function generateInterviewQuestions(
       })),
       count: n,
       focus: focusValue,
+      avoid,
     });
   } catch (error) {
     if (error instanceof AiError) return { ok: false, error: error.message };
