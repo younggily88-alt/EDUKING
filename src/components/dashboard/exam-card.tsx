@@ -1,10 +1,6 @@
-import {
-  WEEKDAY_LABELS,
-  buildMonth,
-  daysUntil,
-  formatDotted,
-} from "@/lib/date";
+import { daysUntil, formatDotted } from "@/lib/date";
 import type { DashboardData } from "@/lib/dashboard-data";
+import { ExamCalendar } from "./exam-calendar";
 import { ExamDateEditor } from "./exam-date-editor";
 import { StudyDateEditor } from "./study-date-editor";
 import { Card, LoadError } from "./ui";
@@ -18,22 +14,15 @@ export function ExamCard({
   today,
   examDate,
   nextStudyDate,
+  studyDates,
 }: {
   today: string;
   examDate: DashboardData["examDate"];
   nextStudyDate: DashboardData["nextStudyDate"];
+  studyDates: DashboardData["studyDates"];
 }) {
-  const { year, month, cells } = buildMonth(today);
-  const todayDay = Number(today.slice(8));
   const exam = examDate.data;
-  const examInMonth =
-    exam && exam.startsWith(`${year}-${String(month).padStart(2, "0")}`)
-      ? Number(exam.slice(8))
-      : null;
   const study = nextStudyDate.data;
-  const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
-  const studyInMonth =
-    study && study.startsWith(monthPrefix) ? Number(study.slice(8)) : null;
 
   return (
     <Card
@@ -81,54 +70,12 @@ export function ExamCard({
         {!nextStudyDate.failed && <StudyDateEditor studyDate={study} />}
       </div>
 
-      <p className="mb-2 text-center text-sm font-medium text-stone-700">
-        {year}년 {month}월
-      </p>
-      <div className="grid grid-cols-7 gap-y-1 text-center text-sm">
-        {WEEKDAY_LABELS.map((w, i) => (
-          <span
-            key={w}
-            className={`pb-1 text-xs ${i === 0 ? "text-red-500" : i === 6 ? "text-blue-500" : "text-stone-500"}`}
-          >
-            {w}
-          </span>
-        ))}
-        {cells.map((day, i) => {
-          if (day === null) return <span key={`blank-${i}`} />;
-          const isExam = day === examInMonth;
-          const isStudy = day === studyInMonth;
-          const isToday = day === todayDay;
-          const col = i % 7;
-          const tone = isExam
-            ? "bg-brand-600 font-semibold text-white"
-            : isStudy
-              ? "bg-amber-400 font-semibold text-white"
-              : isToday
-                ? "bg-brand-100 font-semibold text-brand-700"
-                : col === 0
-                  ? "text-red-500"
-                  : col === 6
-                    ? "text-blue-500"
-                    : "text-stone-700";
-          return (
-            <span
-              key={day}
-              className={`mx-auto flex size-8 items-center justify-center rounded-full ${tone}`}
-              aria-label={
-                isExam
-                  ? `${day}일 시험일`
-                  : isStudy
-                    ? `${day}일 스터디`
-                    : isToday
-                      ? `${day}일 오늘`
-                      : undefined
-              }
-            >
-              {day}
-            </span>
-          );
-        })}
-      </div>
+      <ExamCalendar
+        today={today}
+        examDate={exam}
+        nextStudyDate={study}
+        studyDates={studyDates.data}
+      />
     </Card>
   );
 }

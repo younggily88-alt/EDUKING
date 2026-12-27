@@ -36,6 +36,7 @@ export async function Dashboard() {
           today={d.today}
           examDate={d.examDate}
           nextStudyDate={d.nextStudyDate}
+          studyDates={d.studyDates}
         />
       </div>
       <NewsSection news={d.news} categories={d.categories} />
