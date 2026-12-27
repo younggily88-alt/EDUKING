@@ -13,6 +13,7 @@ import {
   studySessions,
 } from "@/db/schema";
 import { todayKST } from "./date";
+import { ensureStudyPlansTable } from "./ensure-study-plans";
 import { computeStreak, type Streak } from "./streak";
 
 // 제출 PDF 원본 보관 여부 (본문은 불러오지 않고 존재 여부만 확인)
@@ -174,11 +175,13 @@ export async function getDashboardData() {
       ),
       load(
         "study_plans",
-        () =>
-          db
+        async () => {
+          await ensureStudyPlansTable();
+          return db
             .select({ id: studyPlans.id, date: studyPlans.date })
             .from(studyPlans)
-            .orderBy(asc(studyPlans.date)),
+            .orderBy(asc(studyPlans.date));
+        },
         [] as { id: number; date: string }[],
       ),
       // 달력에 표시할 지난 스터디 날짜(회차 포함)

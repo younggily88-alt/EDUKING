@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, goalLogs, goals, studyPlans } from "@/db/schema";
 import { todayKST } from "@/lib/date";
+import { ensureStudyPlansTable } from "@/lib/ensure-study-plans";
 
 export type ExamDateState = { ok: boolean; error?: string };
 export type GoalResult = { ok: boolean; error?: string };
@@ -60,6 +61,7 @@ export async function addStudyPlanDate(
   }
 
   try {
+    await ensureStudyPlansTable();
     const existing = await db.select({ id: studyPlans.id }).from(studyPlans);
     if (existing.length >= 100) {
       return { ok: false, error: "스터디일은 100개까지 등록할 수 있어요. 지난 날짜를 지워 주세요." };
@@ -78,6 +80,7 @@ export async function deleteStudyPlanDate(id: number): Promise<ExamDateState> {
   const userId = await getAllowedUserId();
   if (!userId) return { ok: false, error: "로그인이 필요해요." };
   try {
+    await ensureStudyPlansTable();
     await db.delete(studyPlans).where(eq(studyPlans.id, Number(id)));
   } catch (error) {
     console.error("[deleteStudyPlanDate] 실패", error);
