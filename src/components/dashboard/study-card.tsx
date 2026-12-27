@@ -9,15 +9,15 @@ import { Card, EmptyState, LoadError } from "./ui";
 export function StudyCard({
   today,
   latest,
-  nextStudyDate,
+  lastPlannedDate,
 }: {
   today: string;
   latest: DashboardData["latestStudy"];
-  nextStudyDate: string | null;
+  lastPlannedDate: string | null;
 }) {
   const s = latest.data;
-  // 다음 스터디일이 오늘이거나 지났으면 그날로, 아직이면 오늘로 미리 채운다.
-  const date = nextStudyDate && nextStudyDate <= today ? nextStudyDate : today;
+  // 오늘이거나 이미 지난 가장 최근 스터디 예정일, 없으면 오늘로 미리 채운다.
+  const date = lastPlannedDate ?? today;
   const defaults = { round: (s?.round ?? 0) + 1, date };
 
   return (

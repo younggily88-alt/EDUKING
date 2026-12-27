@@ -188,6 +188,13 @@ export const studySessions = pgTable("study_sessions", {
   ...timestamps,
 });
 
+// 앞으로 정해 둔 스터디 날짜들. 여러 개를 추가해 두면 오늘 이후 가장 가까운 날이 '다음 스터디'가 된다.
+export const studyPlans = pgTable("study_plans", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  date: date("date").notNull().unique(),
+  ...timestamps,
+});
+
 // 헤더의 바로가기 링크(공유 드라이브 등). 앱 안에서 추가·수정·삭제한다.
 export const quickLinks = pgTable("quick_links", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -229,7 +236,7 @@ export const goalLogs = pgTable(
 export const appSettings = pgTable("app_settings", {
   id: integer("id").primaryKey().default(1), // 항상 1
   examDate: date("exam_date"), // 미설정이면 null → 대시보드에서 "시험일을 설정해 주세요"
-  nextStudyDate: date("next_study_date"), // 다음 스터디일 (미설정이면 null)
+  nextStudyDate: date("next_study_date"), // (사용 안 함) 예전 단일 스터디일. 지금은 study_plans 테이블을 쓴다.
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())

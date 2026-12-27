@@ -4,7 +4,7 @@ import { getAllowedUserId } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { appSettings, goalLogs, goals } from "@/db/schema";
+import { appSettings, goalLogs, goals, studyPlans } from "@/db/schema";
 import { todayKST } from "@/lib/date";
 
 export type ExamDateState = { ok: boolean; error?: string };
@@ -46,32 +46,43 @@ export async function updateExamDate(
   return { ok: true };
 }
 
-// 다음 스터디일 저장. 빈 값이면 null로 지운다.
-export async function updateNextStudyDate(
+// 스터디 예정일 추가. 같은 날짜가 이미 있으면 그대로 둔다.
+export async function addStudyPlanDate(
   _prev: ExamDateState,
   formData: FormData,
 ): Promise<ExamDateState> {
   const userId = await getAllowedUserId();
   if (!userId) return { ok: false, error: "로그인이 필요해요." };
 
-  const raw = formData.get("clear")
-    ? ""
-    : String(formData.get("nextStudyDate") ?? "").trim();
-  if (raw && !isRealDate(raw)) {
+  const date = String(formData.get("studyDate") ?? "").trim();
+  if (!isRealDate(date)) {
     return { ok: false, error: "올바른 날짜를 입력해 주세요." };
   }
-  const nextStudyDate = raw || null;
 
   try {
-    await db
-      .insert(appSettings)
-      .values({ id: 1, nextStudyDate })
-      .onConflictDoUpdate({ target: appSettings.id, set: { nextStudyDate } });
+    const existing = await db.select({ id: studyPlans.id }).from(studyPlans);
+    if (existing.length >= 100) {
+      return { ok: false, error: "스터디일은 100개까지 등록할 수 있어요. 지난 날짜를 지워 주세요." };
+    }
+    await db.insert(studyPlans).values({ date }).onConflictDoNothing();
   } catch (error) {
-    console.error("[updateNextStudyDate] 저장 실패", error);
+    console.error("[addStudyPlanDate] 저장 실패", error);
     return { ok: false, error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteStudyPlanDate(id: number): Promise<ExamDateState> {
+  const userId = await getAllowedUserId();
+  if (!userId) return { ok: false, error: "로그인이 필요해요." };
+  try {
+    await db.delete(studyPlans).where(eq(studyPlans.id, Number(id)));
+  } catch (error) {
+    console.error("[deleteStudyPlanDate] 실패", error);
+    return { ok: false, error: "삭제하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
   revalidatePath("/");
   return { ok: true };
 }
