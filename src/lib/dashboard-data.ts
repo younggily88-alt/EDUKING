@@ -9,6 +9,7 @@ import {
   goals,
   issueNotes,
   rubrics,
+  studyPlans,
   studySessions,
 } from "@/db/schema";
 import { todayKST } from "./date";
@@ -69,7 +70,7 @@ export async function load<T>(
 export async function getDashboardData() {
   const today = todayKST();
 
-  const [latestNews, categoryList, goalList, manageList, settings, latestStudies, studyDate, studyDateList, assignmentList, revisionList, issueList, rubricList, streak] =
+  const [latestNews, categoryList, goalList, manageList, settings, latestStudies, studyPlanList, studyDateList, assignmentList, revisionList, issueList, rubricList, streak] =
     await Promise.all([
       // 뉴스: 발행일 최신순 (발행일 없으면 뒤로), 같으면 가져온 순
       load(
@@ -172,15 +173,13 @@ export async function getDashboardData() {
         [],
       ),
       load(
-        "next_study_date",
-        async () => {
-          const [row] = await db
-            .select({ nextStudyDate: appSettings.nextStudyDate })
-            .from(appSettings)
-            .where(eq(appSettings.id, 1));
-          return row?.nextStudyDate ?? null;
-        },
-        null as string | null,
+        "study_plans",
+        () =>
+          db
+            .select({ id: studyPlans.id, date: studyPlans.date })
+            .from(studyPlans)
+            .orderBy(asc(studyPlans.date)),
+        [] as { id: number; date: string }[],
       ),
       // 달력에 표시할 지난 스터디 날짜(회차 포함)
       load(
@@ -271,7 +270,15 @@ export async function getDashboardData() {
     goals: goalList,
     manageGoals: manageList,
     examDate: settings,
-    nextStudyDate: studyDate,
+    studyPlans: studyPlanList,
+    // 오늘 이후(오늘 포함) 가장 가까운 예정일
+    nextStudyDate: {
+      data: studyPlanList.data.find((p) => p.date >= today)?.date ?? null,
+      failed: studyPlanList.failed,
+    },
+    // 오늘 이전(오늘 포함) 가장 최근 예정일: 새 회의 기록의 기본 날짜
+    lastPlannedStudyDate:
+      studyPlanList.data.findLast((p) => p.date <= today)?.date ?? null,
     studyDates: studyDateList,
     latestStudy: { data: latestStudies.data[0] ?? null, failed: latestStudies.failed },
     assignments: assignmentList,

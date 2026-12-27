@@ -2,7 +2,7 @@ import { daysUntil, formatDotted } from "@/lib/date";
 import type { DashboardData } from "@/lib/dashboard-data";
 import { ExamCalendar } from "./exam-calendar";
 import { ExamDateEditor } from "./exam-date-editor";
-import { StudyDateEditor } from "./study-date-editor";
+import { StudyPlanEditor } from "./study-plan-editor";
 import { Card, LoadError } from "./ui";
 
 function ddayLabel(diff: number) {
@@ -14,11 +14,13 @@ export function ExamCard({
   today,
   examDate,
   nextStudyDate,
+  studyPlans,
   studyDates,
 }: {
   today: string;
   examDate: DashboardData["examDate"];
   nextStudyDate: DashboardData["nextStudyDate"];
+  studyPlans: DashboardData["studyPlans"];
   studyDates: DashboardData["studyDates"];
 }) {
   const exam = examDate.data;
@@ -67,13 +69,14 @@ export function ExamCard({
             다음 스터디일이 없어요.
           </span>
         )}
-        {!nextStudyDate.failed && <StudyDateEditor studyDate={study} />}
+        {!nextStudyDate.failed && <StudyPlanEditor today={today} plans={studyPlans.data} />}
       </div>
 
       <ExamCalendar
         today={today}
         examDate={exam}
         nextStudyDate={study}
+        plannedDates={studyPlans.data.map((p) => p.date)}
         studyDates={studyDates.data}
       />
     </Card>

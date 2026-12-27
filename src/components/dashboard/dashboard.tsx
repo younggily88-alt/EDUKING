@@ -30,12 +30,13 @@ export async function Dashboard() {
         <StudyCard
           today={d.today}
           latest={d.latestStudy}
-          nextStudyDate={d.nextStudyDate.data}
+          lastPlannedDate={d.lastPlannedStudyDate}
         />
         <ExamCard
           today={d.today}
           examDate={d.examDate}
           nextStudyDate={d.nextStudyDate}
+          studyPlans={d.studyPlans}
           studyDates={d.studyDates}
         />
       </div>

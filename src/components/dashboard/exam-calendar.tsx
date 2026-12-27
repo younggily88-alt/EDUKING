@@ -6,16 +6,19 @@ import { WEEKDAY_LABELS, buildMonth } from "@/lib/date";
 const pad = (n: number) => String(n).padStart(2, "0");
 
 // 이번 달을 기준으로 앞뒤 달로 넘겨 볼 수 있는 달력.
-// 시험일(초록) · 다음 스터디일(진한 주황) · 지난 스터디(연한 주황 + 회차) · 오늘(연한 초록)을 표시한다.
+// 시험일(초록) · 다음 스터디일(진한 주황) · 그 뒤 예정 스터디(주황 테두리) ·
+// 지난 스터디(연한 주황 + 회차) · 오늘(연한 초록)을 표시한다.
 export function ExamCalendar({
   today,
   examDate,
   nextStudyDate,
+  plannedDates,
   studyDates,
 }: {
   today: string;
   examDate: string | null;
   nextStudyDate: string | null;
+  plannedDates: string[];
   studyDates: { date: string; round: number }[];
 }) {
   const [offset, setOffset] = useState(0);
@@ -33,7 +36,9 @@ export function ExamCalendar({
     if (!s.date.startsWith(prefix)) continue;
     pastRounds.set(s.date, [...(pastRounds.get(s.date) ?? []), s.round]);
   }
-  const hasStudyThisMonth = pastRounds.size > 0 || nextStudyDate?.startsWith(prefix);
+  const planned = new Set(plannedDates.filter((d) => d >= today));
+  const hasStudyThisMonth =
+    pastRounds.size > 0 || [...planned].some((d) => d.startsWith(prefix));
 
   const navBtn =
     "flex size-7 items-center justify-center rounded-md text-stone-500 hover:bg-brand-50 hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500";
@@ -75,6 +80,7 @@ export function ExamCalendar({
           const date = iso(day);
           const isExam = date === examDate;
           const isNextStudy = date === nextStudyDate;
+          const isPlanned = !isNextStudy && planned.has(date);
           const rounds = pastRounds.get(date);
           const isToday = date === today;
           const col = i % 7;
@@ -82,18 +88,21 @@ export function ExamCalendar({
             ? "bg-brand-600 font-semibold text-white"
             : isNextStudy
               ? "bg-amber-400 font-semibold text-white"
-              : rounds
-                ? "bg-amber-100 font-medium text-amber-800"
-                : isToday
-                  ? "bg-brand-100 font-semibold text-brand-700"
-                  : col === 0
-                    ? "text-red-500"
-                    : col === 6
-                      ? "text-blue-500"
-                      : "text-stone-700";
+              : isPlanned
+                ? "font-semibold text-amber-700 ring-2 ring-inset ring-amber-400"
+                : rounds
+                  ? "bg-amber-100 font-medium text-amber-800"
+                  : isToday
+                    ? "bg-brand-100 font-semibold text-brand-700"
+                    : col === 0
+                      ? "text-red-500"
+                      : col === 6
+                        ? "text-blue-500"
+                        : "text-stone-700";
           const labels = [
             isExam && "시험일",
             isNextStudy && "다음 스터디",
+            isPlanned && "예정 스터디",
             rounds && `${rounds.join("·")}회차 스터디`,
             isToday && "오늘",
           ].filter(Boolean);
@@ -101,7 +110,7 @@ export function ExamCalendar({
             <span key={day} className="flex flex-col items-center">
               <span
                 className={`flex size-8 items-center justify-center rounded-full ${tone} ${
-                  isToday && (isExam || isNextStudy || rounds) ? "ring-2 ring-brand-300" : ""
+                  isToday && (isExam || isNextStudy || isPlanned || rounds) ? "ring-2 ring-brand-300" : ""
                 }`}
                 title={labels.length ? labels.join(" · ") : undefined}
                 aria-label={labels.length ? `${day}일 ${labels.join(", ")}` : undefined}
@@ -124,10 +133,13 @@ export function ExamCalendar({
           <span className="size-2.5 rounded-full bg-amber-400" /> 다음 스터디
         </span>
         <span className="flex items-center gap-1">
+          <span className="size-2.5 rounded-full ring-2 ring-inset ring-amber-400" /> 예정 스터디
+        </span>
+        <span className="flex items-center gap-1">
           <span className="size-2.5 rounded-full bg-amber-100 ring-1 ring-amber-300" /> 지난 스터디
         </span>
       </div>
-      {!hasStudyThisMonth && studyDates.length + (nextStudyDate ? 1 : 0) > 0 && (
+      {!hasStudyThisMonth && studyDates.length + planned.size > 0 && (
         <p className="mt-1 text-center text-xs text-stone-400">이 달에는 스터디가 없어요.</p>
       )}
     </div>
