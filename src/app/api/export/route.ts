@@ -16,6 +16,7 @@ import {
   studySessions,
 } from "@/db/schema";
 import { todayKST } from "@/lib/date";
+import { ensureStudyPlansTable } from "@/lib/ensure-study-plans";
 
 // 전체 기록 백업(JSON 다운로드). 기본은 PDF 원본을 뺀 가벼운 백업이고,
 // ?files=1 을 붙이면 제출한 PDF 원본(base64)까지 포함한다. 로그인한 본인만 내려받을 수 있다.
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
     db.select().from(issueNotes),
     db.select().from(studySessions),
     db.select().from(quickLinks),
-    db.select().from(studyPlans),
+    ensureStudyPlansTable().then(() => db.select().from(studyPlans)),
     withFiles ? db.select().from(assignmentFiles) : Promise.resolve([]),
     db.select().from(allowedUsers),
   ]);
